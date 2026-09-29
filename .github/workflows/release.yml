@@ -2,30 +2,125 @@ name: Release Obsidian plugin
 
 on:
   push:
+    branches:
+      - master
+      - main
     tags:
       - "*"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Semver bump type (auto, patch, minor, major, or none)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+          - none
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Use Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Build plugin
+      - name: Install dependencies
+        run: npm install
+
+      - name: Determine version & bump (on push to master/main)
+        id: versioning
+        if: startsWith(github.ref, 'refs/heads/')
         run: |
-          npm install
-          npm run build
+          # Check if the commit is already an automated release commit
+          COMMIT_MSG=$(git log -1 --pretty=%B)
+          if [[ "$COMMIT_MSG" == *"[skip ci]"* ]] || [[ "$COMMIT_MSG" == *"chore(release):"* ]]; then
+            echo "Skipping release for automated release commit."
+            echo "skip=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          # Get latest tag
+          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          echo "Latest tag: $LATEST_TAG"
+
+          # Determine bump type
+          BUMP="${{ github.event.inputs.bump }}"
+          if [ -z "$BUMP" ] || [ "$BUMP" = "auto" ]; then
+            if [ -z "$LATEST_TAG" ]; then
+              COMMITS=$(git log --pretty=%B)
+            else
+              COMMITS=$(git log ${LATEST_TAG}..HEAD --pretty=%B)
+            fi
+
+            if echo "$COMMITS" | grep -Eq "(BREAKING CHANGE|BREAKING:|feat!:)"; then
+              BUMP="major"
+            elif echo "$COMMITS" | grep -Eq "^feat(\(.*\))?:"; then
+              BUMP="minor"
+            else
+              BUMP="patch"
+            fi
+          fi
+
+          if [ "$BUMP" = "none" ]; then
+            echo "Bump set to none, skipping version bump."
+            echo "skip=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          echo "Determined bump type: $BUMP"
+          npm version $BUMP --no-git-tag-version
+
+          NEW_VERSION=$(node -p "require('./package.json').version")
+          echo "New version: $NEW_VERSION"
+          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$NEW_VERSION" >> $GITHUB_OUTPUT
+
+          # Commit and push back to branch
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json manifest.json versions.json
+          git commit -m "chore(release): $NEW_VERSION [skip ci]"
+          git tag "$NEW_VERSION"
+          git push origin HEAD:${{ github.ref_name }} --tags
+
+      - name: Extract tag for direct tag push
+        id: tag_info
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Set target tag
+        id: target
+        run: |
+          if [ -n "${{ steps.versioning.outputs.tag }}" ]; then
+            echo "tag=${{ steps.versioning.outputs.tag }}" >> $GITHUB_OUTPUT
+          elif [ -n "${{ steps.tag_info.outputs.tag }}" ]; then
+            echo "tag=${{ steps.tag_info.outputs.tag }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Build plugin
+        if: steps.versioning.outputs.skip != 'true' && steps.target.outputs.tag != ''
+        run: npm run build
 
       - name: Generate artifact attestation
+        if: steps.versioning.outputs.skip != 'true' && steps.target.outputs.tag != ''
         uses: actions/attest-build-provenance@v1
         with:
           subject-path: |
@@ -34,12 +129,13 @@ jobs:
             styles.css
 
       - name: Create GitHub Release
+        if: steps.versioning.outputs.skip != 'true' && steps.target.outputs.tag != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="${GITHUB_REF#refs/tags/}"
-          gh release delete "$tag" -y || true
-          gh release create "$tag" \
-            --title="$tag" \
-            --notes "Release $tag: Synchronization plugin for self-hosted Project Curie backend (https://github.com/Datronizer/project-curie)." \
+          TAG="${{ steps.target.outputs.tag }}"
+          gh release delete "$TAG" -y || true
+          gh release create "$TAG" \
+            --title="$TAG" \
+            --notes "Release $TAG: Synchronization plugin for self-hosted Project Curie backend (https://github.com/Datronizer/project-curie)." \
             main.js manifest.json styles.css
