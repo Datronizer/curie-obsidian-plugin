@@ -11,9 +11,9 @@ export class CurieOnboardingModal extends Modal
 {
     private plugin: CuriePlugin;
     private serverUrl: string;
-    private email: string = "";
-    private password: string = "";
-    private deviceName: string = "";
+    private email = "";
+    private password = "";
+    private deviceName = "";
     private availableVaults: RemoteVault[] = [];
 
     constructor(app: App, plugin: CuriePlugin)
@@ -68,7 +68,7 @@ export class CurieOnboardingModal extends Modal
 
         if (errorMessage)
         {
-            const errorEl = contentEl.createEl("div", { cls: "curie-error-banner" });
+            const errorEl = contentEl.createDiv({ cls: "curie-error-banner" });
             errorEl.createEl("p", { text: `⚠️ ${errorMessage}` });
         }
 
@@ -131,7 +131,7 @@ export class CurieOnboardingModal extends Modal
             );
 
         // Action Buttons
-        const buttonContainer = contentEl.createEl("div", { cls: "curie-modal-buttons" });
+        const buttonContainer = contentEl.createDiv({ cls: "curie-modal-buttons" });
         const loginBtn = buttonContainer.createEl("button", {
             text: "Sign In",
             cls: "mod-cta",
@@ -200,7 +200,7 @@ export class CurieOnboardingModal extends Modal
                 text: `Found an existing remote vault matching your local vault: "${matchedVault.name}".`,
             });
 
-            const buttonContainer = contentEl.createEl("div", { cls: "curie-modal-buttons" });
+            const buttonContainer = contentEl.createDiv({ cls: "curie-modal-buttons" });
             const connectBtn = buttonContainer.createEl("button", {
                 text: `Connect to "${matchedVault.name}" & Sync`,
                 cls: "mod-cta",
@@ -214,7 +214,7 @@ export class CurieOnboardingModal extends Modal
                     this.plugin.settings.vaultId = matchedVault.id;
                     this.plugin.settings.vaultName = matchedVault.name;
                     await this.plugin.saveSettings();
-                    this.renderInitialSyncStep();
+                    await this.renderInitialSyncStep();
                 })();
             };
 
@@ -229,7 +229,7 @@ export class CurieOnboardingModal extends Modal
         else
         {
             // No Match Found - Prompt user to add vault to Curie
-            const promptBox = contentEl.createEl("div", { cls: "curie-prompt-box" });
+            const promptBox = contentEl.createDiv({ cls: "curie-prompt-box" });
             promptBox.createEl("h3", {
                 text: `Your vault "${localVaultName}" is not recorded in Curie yet.`,
             });
@@ -237,7 +237,7 @@ export class CurieOnboardingModal extends Modal
                 text: "Would you like to add it to Curie? This will create a new cloud vault linked to your local notes.",
             });
 
-            const buttonContainer = promptBox.createEl("div", { cls: "curie-modal-buttons" });
+            const buttonContainer = promptBox.createDiv({ cls: "curie-modal-buttons" });
             const createBtn = buttonContainer.createEl("button", {
                 text: `Add "${localVaultName}" to Curie`,
                 cls: "mod-cta",
@@ -258,7 +258,7 @@ export class CurieOnboardingModal extends Modal
                         await this.plugin.saveSettings();
 
                         new Notice(`Vault "${localVaultName}" added to Curie!`);
-                        this.renderInitialSyncStep();
+                        await this.renderInitialSyncStep();
                     }
                     catch (err: unknown)
                     {
@@ -312,7 +312,7 @@ export class CurieOnboardingModal extends Modal
                         this.plugin.settings.vaultId = selected.id;
                         this.plugin.settings.vaultName = selected.name;
                         await this.plugin.saveSettings();
-                        this.renderInitialSyncStep();
+                        await this.renderInitialSyncStep();
                     })();
                 });
             });
@@ -332,19 +332,19 @@ export class CurieOnboardingModal extends Modal
             cls: "curie-sync-subtitle",
         });
 
-        const statusText = contentEl.createEl("div", {
+        const statusText = contentEl.createDiv({
             text: "Initializing sync...",
             cls: "curie-sync-status",
         });
 
-        const progressContainer = contentEl.createEl("div", { cls: "curie-progress-container" });
+        const progressContainer = contentEl.createDiv({ cls: "curie-progress-container" });
         const progressBar = progressContainer.createEl("progress", {
             cls: "curie-progress-bar",
         });
         progressBar.value = 0;
         progressBar.max = 100;
 
-        const actionContainer = contentEl.createEl("div", { cls: "curie-modal-buttons" });
+        const actionContainer = contentEl.createDiv({ cls: "curie-modal-buttons" });
 
         try
         {

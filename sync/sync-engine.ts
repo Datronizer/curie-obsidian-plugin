@@ -1,7 +1,7 @@
 import { App, TFile, Platform } from "obsidian";
 import CuriePlugin from "../main";
 import { CurieApiClient, Server } from "../api/client";
-import { hashString } from "../util/hashing";
+import { hashString, hashBuffer } from "../util/hashing";
 
 export type SyncProgress = {
     stage: "scanning" | "syncing" | "complete";
@@ -15,7 +15,7 @@ export class CurieSyncEngine
 {
     api: CurieApiClient;
     interval: number | null = null;
-    isSyncing: boolean = false;
+    isSyncing = false;
 
     lastHeartbeat: string | null = null;
     lastSync: string | null = null;
@@ -115,7 +115,11 @@ export class CurieSyncEngine
 
         try
         {
-            const files = this.app.vault.getMarkdownFiles();
+            const allFiles = this.app.vault.getFiles();
+            const files = allFiles.filter(
+                (f) => !f.path.startsWith(".") && !f.path.startsWith(".obsidian/")
+            );
+            console.log(`[Curie] Discovered ${files.length} total files for sync (filtered from ${allFiles.length})`);
             const total = files.length;
             onProgress?.({
                 stage: "scanning",
@@ -156,6 +160,55 @@ export class CurieSyncEngine
         }
     }
 
+    private isBinaryFile(filePath: string): boolean
+    {
+        const ext = filePath.split(".").pop()?.toLowerCase();
+        if (!ext) return true;
+        return !["md", "txt", "markdown", "csv", "json", "yaml", "yml"].includes(ext);
+    }
+
+    private getFileMimeType(filePath: string): string
+    {
+        const ext = filePath.split(".").pop()?.toLowerCase();
+        switch (ext)
+        {
+            case "md":
+            case "markdown":
+                return "text/markdown";
+            case "txt":
+                return "text/plain";
+            case "json":
+                return "application/json";
+            case "pdf":
+                return "application/pdf";
+            case "png":
+                return "image/png";
+            case "jpg":
+            case "jpeg":
+                return "image/jpeg";
+            case "gif":
+                return "image/gif";
+            case "svg":
+                return "image/svg+xml";
+            case "webp":
+                return "image/webp";
+            case "m4a":
+                return "audio/mp4";
+            case "mp3":
+                return "audio/mpeg";
+            case "wav":
+                return "audio/wav";
+            case "aac":
+                return "audio/aac";
+            case "ogg":
+                return "audio/ogg";
+            case "sdocx":
+                return "application/octet-stream";
+            default:
+                return "application/octet-stream";
+        }
+    }
+
     private modifyTimeouts: Map<string, number> = new Map();
 
     async onLocalFileModified(file: TFile)
@@ -187,8 +240,24 @@ export class CurieSyncEngine
 
         try
         {
-            const content = await this.app.vault.read(file);
-            const hash = await hashString(content);
+            const isBinary = this.isBinaryFile(file.path);
+            const mimeType = this.getFileMimeType(file.path);
+
+            let content: string | ArrayBuffer;
+            let hash: string;
+
+            if (isBinary)
+            {
+                const buffer = await this.app.vault.readBinary(file);
+                content = buffer;
+                hash = await hashBuffer(buffer);
+            }
+            else
+            {
+                const text = await this.app.vault.read(file);
+                content = text;
+                hash = await hashString(text);
+            }
 
             const diff = await this.api.getDiff(deviceId, vaultId, file.path, hash);
 
@@ -196,13 +265,20 @@ export class CurieSyncEngine
 
             if (diff.action === "pull")
             {
-                const { content: remoteContent } = await this.api.downloadFileContent(vaultId, file.path);
-
                 // Temporarily disable modification trigger while writing remote changes
                 this.isSyncing = true;
                 try
                 {
-                    await this.app.vault.modify(file, remoteContent);
+                    if (isBinary)
+                    {
+                        const { data } = await this.api.downloadFileBinary(vaultId, file.path);
+                        await this.app.vault.modifyBinary(file, data);
+                    }
+                    else
+                    {
+                        const { content: remoteContent } = await this.api.downloadFileContent(vaultId, file.path);
+                        await this.app.vault.modify(file, remoteContent);
+                    }
                 }
                 finally
                 {
@@ -213,12 +289,12 @@ export class CurieSyncEngine
 
             if (diff.action === "conflict")
             {
-                await this.api.uploadFileContent(vaultId, file.path, content, true);
+                await this.api.uploadFileContent(vaultId, file.path, content, true, mimeType);
                 return;
             }
 
             // PUSH
-            await this.api.uploadFileContent(vaultId, file.path, content, false);
+            await this.api.uploadFileContent(vaultId, file.path, content, false, mimeType);
         }
         catch (err)
         {

@@ -101,11 +101,27 @@ export class CurieApiClient
         };
     }
 
+    async downloadFileBinary(vaultId: string, path: string): Promise<{ data: ArrayBuffer; hash?: string }>
+    {
+        const encodedPath = encodeURIComponent(path);
+        const res = await requestUrl({
+            url: `${this.server.getBaseUrl()}/vaults/${vaultId}/content?path=${encodedPath}`,
+            method: "GET",
+            headers: this.server.getAuthHeaders(),
+        });
+
+        return {
+            data: res.arrayBuffer,
+            hash: res.headers["x-curie-hash"],
+        };
+    }
+
     async uploadFileContent(
         vaultId: string,
         path: string,
-        content: string,
-        isConflict: boolean = false
+        content: string | ArrayBuffer,
+        isConflict = false,
+        contentType = "text/markdown"
     ): Promise<{ hash: string; size: number; conflictCopyPath?: string }>
     {
         const encodedPath = encodeURIComponent(path);
@@ -116,7 +132,7 @@ export class CurieApiClient
             body: content,
             headers: {
                 ...this.server.getAuthHeaders(),
-                "Content-Type": "text/markdown",
+                "Content-Type": contentType,
             },
         });
 

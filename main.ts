@@ -7,8 +7,8 @@ import { CurieOnboardingModal } from "./ui/onboarding-modal";
 
 export default class CuriePlugin extends Plugin
 {
-	settings: CurieSettings;
-	syncEngine: CurieSyncEngine;
+	settings!: CurieSettings;
+	syncEngine!: CurieSyncEngine;
 	statusBarItem: HTMLElement | null = null;
 
 
@@ -31,16 +31,27 @@ export default class CuriePlugin extends Plugin
 				this.statusBarItem.setText("Curie: Idle");
 			}
 		}
-		catch (_err)
+		catch
 		{
 			// Status bar not available on mobile
 			this.statusBarItem = null;
 		}
 
 		// Register file events
-		this.registerEvent(this.app.vault.on("modify", (file: TFile) =>
+		this.registerEvent(this.app.vault.on("modify", (file) =>
 		{
-			void this.syncEngine.onLocalFileModified(file);
+			if (file instanceof TFile)
+			{
+				void this.syncEngine.onLocalFileModified(file);
+			}
+		}));
+
+		this.registerEvent(this.app.vault.on("create", (file) =>
+		{
+			if (file instanceof TFile)
+			{
+				void this.syncEngine.onLocalFileModified(file);
+			}
 		}));
 
 		// // Hovers
@@ -109,7 +120,7 @@ export default class CuriePlugin extends Plugin
 		// Register commands (available in Command Palette, Mobile Toolbar, and Quick Actions)
 		this.addCommand({
 			id: "curie-open-dashboard",
-			name: "Open Curie Dashboard",
+			name: "Open dashboard",
 			callback: () =>
 			{
 				new CurieDashboardModal(this.app, this).open();
@@ -118,7 +129,7 @@ export default class CuriePlugin extends Plugin
 
 		this.addCommand({
 			id: "curie-sync-now",
-			name: "Sync Vault Now",
+			name: "Sync vault now",
 			callback: async () =>
 			{
 				if (this.settings.deviceToken && this.settings.vaultId)
@@ -151,7 +162,15 @@ export default class CuriePlugin extends Plugin
 
 	async loadSettings()
 	{
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const loadedData = (await this.loadData()) as unknown;
+		if (typeof loadedData === "object" && loadedData !== null)
+		{
+			this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedData as Partial<CurieSettings>);
+		}
+		else
+		{
+			this.settings = Object.assign({}, DEFAULT_SETTINGS);
+		}
 	}
 
 	async saveSettings()

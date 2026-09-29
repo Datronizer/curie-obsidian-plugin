@@ -52,8 +52,8 @@ export class CurieDashboardModal extends Modal
 
         contentEl.createEl("h2", { text: "Curie Cloud" });
 
-        const badgeContainer = contentEl.createEl("div", { cls: "curie-status-header" });
-        badgeContainer.createEl("div", {
+        const badgeContainer = contentEl.createDiv({ cls: "curie-status-header" });
+        badgeContainer.createDiv({
             text: "⚪ Not Connected",
             cls: "curie-status-badge curie-badge-disconnected",
         });
@@ -63,11 +63,11 @@ export class CurieDashboardModal extends Modal
             cls: "curie-onboarding-desc",
         });
 
-        const infoBox = contentEl.createEl("div", { cls: "curie-info-box" });
+        const infoBox = contentEl.createDiv({ cls: "curie-info-box" });
         infoBox.createEl("p", { text: `Server URL: ${this.plugin.settings.apiBaseUrl}` });
         infoBox.createEl("p", { text: `Local Vault: ${this.app.vault.getName()}` });
 
-        const buttonContainer = contentEl.createEl("div", { cls: "curie-modal-buttons" });
+        const buttonContainer = contentEl.createDiv({ cls: "curie-modal-buttons" });
 
         const loginBtn = buttonContainer.createEl("button", {
             text: "Log In to Curie",
@@ -107,14 +107,14 @@ export class CurieDashboardModal extends Modal
         contentEl.createEl("h2", { text: "Curie Cloud Dashboard" });
 
         // Status Badge element (updated live)
-        const statusContainer = contentEl.createEl("div", { cls: "curie-status-header" });
-        const statusBadge = statusContainer.createEl("div", {
+        const statusContainer = contentEl.createDiv({ cls: "curie-status-header" });
+        const statusBadge = statusContainer.createDiv({
             text: "🟡 Checking connection to Curie...",
             cls: "curie-status-badge",
         });
 
         // Summary Card
-        const card = contentEl.createEl("div", { cls: "curie-summary-card" });
+        const card = contentEl.createDiv({ cls: "curie-summary-card" });
 
         const userRow = card.createEl("p");
         userRow.createEl("strong", { text: "Account: " });
@@ -143,7 +143,7 @@ export class CurieDashboardModal extends Modal
 
         const syncRow = card.createEl("p");
         syncRow.createEl("strong", { text: "Last Sync: " });
-        const syncTextSpan = syncRow.createEl("span", {
+        const syncTextSpan = syncRow.createSpan({
             text: this.plugin.syncEngine.lastSync || "Never",
         });
 
@@ -156,10 +156,10 @@ export class CurieDashboardModal extends Modal
         void this.performLiveHealthCheck(statusBadge);
 
         // Progress bar container for live sync feedback
-        const syncFeedbackBox = contentEl.createEl("div", { cls: "curie-sync-feedback" });
+        const syncFeedbackBox = contentEl.createDiv({ cls: "curie-sync-feedback" });
 
         // Action Buttons
-        const buttonContainer = contentEl.createEl("div", { cls: "curie-modal-buttons" });
+        const buttonContainer = contentEl.createDiv({ cls: "curie-modal-buttons" });
 
         const syncBtn = buttonContainer.createEl("button", {
             text: "Sync Now",
@@ -271,7 +271,7 @@ export class CurieDashboardModal extends Modal
             statusBadge.addClass("curie-status-connected");
             this.plugin.setStatusConnected();
         }
-        catch (_err: unknown)
+        catch
         {
             statusBadge.setText("🔴 Offline (Server unreachable)");
             statusBadge.addClass("curie-status-offline");
@@ -288,7 +288,7 @@ export class CurieDashboardModal extends Modal
             return;
         }
 
-        const section = container.createEl("div", { cls: "curie-switch-vault-section" });
+        const section = container.createDiv({ cls: "curie-switch-vault-section" });
         section.createEl("hr");
         section.createEl("h4", { text: "Switch Connected Vault" });
 
