@@ -1,6 +1,6 @@
 {
 	"name": "project-curie-sync",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"description": "Sync notes with your self-hosted Project Curie server (github.com/Datronizer/project-curie).",
 	"main": "main.js",
 	"scripts": {
