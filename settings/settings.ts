@@ -14,7 +14,7 @@ export const DEFAULT_SETTINGS: CurieSettings = {
     vaultId: "",
     deviceId: null,
     deviceToken: null,
-    setupKey: "curie-dev-master-key-secret",
+    setupKey: "",
     userEmail: "",
     vaultName: "",
 };
